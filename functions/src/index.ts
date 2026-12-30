@@ -7,8 +7,8 @@ initializeApp();
 
 export const backendFoundation = Object.freeze({
   application: 'ShareBite',
-  module: 4,
-  status: 'ngo-needs-capacity-storage',
+  module: 5,
+  status: 'deterministic-food-safety-and-eligibility-gates',
 });
 
 const allowedRequestedRoles = new Set(['donor', 'ngo', 'volunteer']);
@@ -497,8 +497,111 @@ export const getMyFoodListings = onCall(async (request) => {
     .orderBy('createdAt', 'desc')
     .limit(50)
     .get();
-  return { listings: snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() })) };
+  return { listings: snapshot.docs.map((doc) => { const data = doc.data(); return { id: doc.id, ...data, safetyAssessment: evaluateListingSafetyGate(data) }; }) };
 });
+
+
+/**
+ * A valid donor declaration is not a safety approval. Until original-label,
+ * storage-history and human inspection evidence are reviewed, every listing
+ * remains blocked from recipient allocation.
+ */
+export function evaluateListingSafetyGate(listing: Record<string, unknown>, nowMs = Date.now()) {
+  const reasons: string[] = [];
+  const expiryDate = listing.expiryDate;
+  const dateType = listing.dateType;
+  const category = listing.foodCategory;
+  if (typeof expiryDate !== 'string' || !/^\\d{4}-\\d{2}-\\d{2}$/.test(expiryDate) ||
+      Number.isNaN(Date.parse(`${expiryDate}T23:59:59.999Z`))) {
+    reasons.push('invalid_or_missing_date');
+  } else if (Date.parse(`${expiryDate}T23:59:59.999Z`) <= nowMs) {
+    reasons.push(dateType === 'useBy' ? 'use_by_date_elapsed' : 'declared_best_before_date_elapsed');
+  }
+  if (listing.condition !== 'intact') reasons.push('packaging_condition_not_confirmed_intact');
+  if (!['manufacturerSealed', 'tamperEvident'].includes(String(listing.packagingType))) {
+    reasons.push('packaging_type_not_supported');
+  }
+  if (!['sealedShelfStable', 'sealedChilled', 'sealedFrozen'].includes(String(category))) {
+    reasons.push('food_category_not_supported');
+  }
+  if (listing.storageCondition === 'unknown' || !['ambient', 'chilled', 'frozen'].includes(String(listing.storageCondition))) {
+    reasons.push('storage_condition_unknown');
+  }
+  if ((category === 'sealedChilled' && listing.storageCondition !== 'chilled') ||
+      (category === 'sealedFrozen' && listing.storageCondition !== 'frozen') ||
+      (category === 'sealedShelfStable' && listing.storageCondition !== 'ambient')) {
+    reasons.push('storage_condition_category_mismatch');
+  }
+  const blocked = reasons.length > 0;
+  const reviewReasons = [
+    'original_package_label_not_independently_verified',
+    'storage_and_handling_history_not_independently_verified',
+    'human_food_condition_inspection_not_recorded',
+  ];
+  if (category === 'sealedChilled' || category === 'sealedFrozen') {
+    reviewReasons.push('temperature_measurement_and_excursion_history_not_recorded');
+  }
+  return {
+    status: blocked ? 'blocked' : 'review_required',
+    allocationEligible: false,
+    reasons: blocked ? [...new Set(reasons)] : reviewReasons,
+    policyVersion: 'module5-review-gate-v1',
+    assessedAt: new Date(nowMs).toISOString(),
+    certification: false,
+  };
+}
+
+/** Eligibility is fail-closed: declarations alone never make a recipient eligible. */
+export function evaluateNgoEligibility(
+  listing: Record<string, unknown>,
+  ngo: Record<string, unknown>,
+  nowMs = Date.now(),
+) {
+  const reasons: string[] = [];
+  if (ngo.role !== 'ngo' || ngo.verificationStatus !== 'verified' || ngo.verified !== true) {
+    reasons.push('ngo_identity_not_verified');
+  }
+  if (ngo.operationalReviewStatus !== 'approved') reasons.push('ngo_operations_not_reviewed');
+  const operations = (ngo.operations && typeof ngo.operations === 'object' ?
+    ngo.operations : ngo) as Record<string, unknown>;
+  const categories = operations.acceptedFoodCategories;
+  if (!Array.isArray(categories) || !categories.includes(listing.foodCategory)) {
+    reasons.push('food_category_not_accepted');
+  }
+  const location = listing.approximateLocation as Record<string, unknown> | undefined;
+  const pincodes = operations.servicePincodes;
+  if (!location || typeof location.pincode !== 'string' ||
+      !Array.isArray(pincodes) || !pincodes.includes(location.pincode)) {
+    reasons.push('outside_declared_service_area');
+  }
+  const storage = operations.storage as Record<string, {capacityKg?: number; currentLoadKg?: number}> | undefined;
+  const category = String(listing.foodCategory);
+  const capacity = storage?.[category];
+  if (!capacity || typeof capacity.capacityKg !== 'number' ||
+      typeof capacity.currentLoadKg !== 'number' ||
+      !Number.isFinite(capacity.capacityKg) || !Number.isFinite(capacity.currentLoadKg) ||
+      capacity.capacityKg <= capacity.currentLoadKg) {
+    reasons.push('no_verified_available_storage');
+  }
+  let quantityKg: number | null = null;
+  if (listing.unit === 'kg' && typeof listing.quantity === 'number') quantityKg = listing.quantity;
+  if (listing.unit === 'g' && typeof listing.quantity === 'number') quantityKg = listing.quantity / 1000;
+  if (quantityKg === null || !Number.isFinite(quantityKg) || quantityKg <= 0) {
+    reasons.push('listing_quantity_not_comparable_to_storage_kg');
+  } else if (capacity && typeof capacity.capacityKg === 'number' &&
+      typeof capacity.currentLoadKg === 'number' &&
+      capacity.capacityKg - capacity.currentLoadKg < quantityKg) {
+    reasons.push('insufficient_declared_storage');
+  }
+  const foodGate = evaluateListingSafetyGate(listing, nowMs);
+  if (foodGate.status !== 'approved') reasons.push('food_safety_review_not_approved');
+  return {
+    eligible: false,
+    reasons: [...new Set([...reasons, 'allocation_policy_not_yet_approved'])],
+    foodSafetyGate: foodGate,
+    evaluatedAt: new Date(nowMs).toISOString(),
+  };
+}
 
 const ngoFoodCategories = new Set(['sealedShelfStable', 'sealedChilled', 'sealedFrozen']);
 const ngoCapacityFields = ['sealedShelfStable', 'sealedChilled', 'sealedFrozen'] as const;
