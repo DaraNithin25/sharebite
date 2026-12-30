@@ -176,6 +176,30 @@ export const submitRoleProfile = onCall(async (request) => {
   return { submitted: true, role, verificationStatus: 'pending', roleGranted: false };
 });
 
+
+/** Returns only the signed-in user's own profile and review status. */
+export const getMyProfileContext = onCall(async (request) => {
+  if (!request.auth) {
+    throw new HttpsError('unauthenticated', 'Sign in to view your profile.');
+  }
+  const db = getFirestore();
+  const [userSnapshot, profileSnapshot] = await Promise.all([
+    db.collection('users').doc(request.auth.uid).get(),
+    db.collection('roleProfiles').doc(request.auth.uid).get(),
+  ]);
+  if (!userSnapshot.exists) {
+    throw new HttpsError('failed-precondition', 'Account role request is not initialized.');
+  }
+  const user = userSnapshot.data() ?? {};
+  return {
+    requestedRole: user.requestedRole ?? null,
+    role: user.role ?? 'pending',
+    profileStatus: user.profileStatus ?? 'not_started',
+    verificationStatus: user.verificationStatus ?? 'unverified',
+    profile: profileSnapshot.exists ? profileSnapshot.data() : null,
+  };
+});
+
 /** Returns a bounded queue to verified administrators only. */
 export const getVerificationQueue = onCall(async (request) => {
   requireVerifiedAdmin(request.auth?.token as Record<string, unknown> | undefined);
