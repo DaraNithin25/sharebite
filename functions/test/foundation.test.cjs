@@ -169,3 +169,9 @@ const { validateNgoOperationsInput } = require('../lib/index.js');
 function validNgoOperations(overrides = {}) { return {acceptedFoodCategories:['sealedShelfStable','sealedChilled'],weeklyNeedKg:{sealedShelfStable:80,sealedChilled:20},storage:{sealedShelfStable:{capacityKg:150,currentLoadKg:40},sealedChilled:{capacityKg:30,currentLoadKg:10}},servicePincodes:['501301','500001'],operatingNotes:'Receives packaged food during staffed hours.',...overrides}; }
 test('NGO operations validates category-specific needs and storage in kg',()=>{const data=validateNgoOperationsInput(validNgoOperations());assert.deepEqual(data.acceptedFoodCategories,['sealedShelfStable','sealedChilled']);assert.equal(data.storage.sealedShelfStable.capacityKg,150);assert.deepEqual(data.servicePincodes,['501301','500001']);});
 test('NGO operations rejects unsupported categories and invalid storage loads',()=>{assert.throws(()=>validateNgoOperationsInput(validNgoOperations({acceptedFoodCategories:['cooked']})));assert.throws(()=>validateNgoOperationsInput(validNgoOperations({storage:{sealedShelfStable:{capacityKg:10,currentLoadKg:11},sealedChilled:{capacityKg:30,currentLoadKg:0}}})));assert.throws(()=>validateNgoOperationsInput(validNgoOperations({weeklyNeedKg:{sealedShelfStable:0,sealedChilled:20}})));});
+test('NGO operations rejects duplicate categories, non-finite values and oversized PIN lists',()=>{
+  assert.throws(()=>validateNgoOperationsInput(validNgoOperations({acceptedFoodCategories:['sealedChilled','sealedChilled']})));
+  assert.throws(()=>validateNgoOperationsInput(validNgoOperations({weeklyNeedKg:{sealedShelfStable:Infinity,sealedChilled:20}})));
+  assert.throws(()=>validateNgoOperationsInput(validNgoOperations({storage:{sealedShelfStable:{capacityKg:10,currentLoadKg:-1},sealedChilled:{capacityKg:30,currentLoadKg:0}}})));
+  assert.throws(()=>validateNgoOperationsInput(validNgoOperations({servicePincodes:Array(21).fill('501301')})));
+});
