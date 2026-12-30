@@ -42,26 +42,46 @@ class _AdminVerificationScreenState extends State<AdminVerificationScreen> {
 
   Future<void> _review(Map<String, dynamic> entry, String decision) async {
     final reasonController = TextEditingController();
+    var evidenceReviewed = false;
     final reason = await showDialog<String>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: Text(decision == 'approve' ? 'Approve profile?' : 'Reject profile?'),
-        content: TextField(
-          controller: reasonController,
-          maxLength: 500,
-          maxLines: 3,
-          decoration: const InputDecoration(
-            labelText: 'Review note (required for rejection)'),
+      builder: (context) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: Text(decision == 'approve' ? 'Approve profile?' : 'Reject profile?'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: reasonController,
+                maxLength: 500,
+                maxLines: 3,
+                decoration: const InputDecoration(
+                  labelText: 'Review note (required for rejection)'),
+              ),
+              if (decision == 'approve')
+                CheckboxListTile(
+                  contentPadding: EdgeInsets.zero,
+                  value: evidenceReviewed,
+                  onChanged: (value) => setDialogState(() =>
+                      evidenceReviewed = value ?? false),
+                  title: const Text(
+                    'I checked the required identity / registration evidence under the approved ShareBite policy.'),
+                  controlAffinity: ListTileControlAffinity.leading,
+                ),
+            ],
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(context),
+                child: const Text('Cancel')),
+            FilledButton(
+              onPressed: (decision == 'reject' && reasonController.text.trim().isEmpty) ||
+                      (decision == 'approve' && !evidenceReviewed)
+                  ? null
+                  : () => Navigator.pop(context, reasonController.text.trim()),
+              child: const Text('Confirm'),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context),
-              child: const Text('Cancel')),
-          FilledButton(onPressed: () {
-            final value = reasonController.text.trim();
-            if (decision == 'reject' && value.isEmpty) return;
-            Navigator.pop(context, value);
-          }, child: const Text('Confirm')),
-        ],
       ),
     );
     reasonController.dispose();
@@ -72,6 +92,7 @@ class _AdminVerificationScreenState extends State<AdminVerificationScreen> {
         'uid': entry['uid'],
         'decision': decision,
         'reason': reason,
+        'evidenceReviewed': decision == 'approve',
       });
       await _refresh();
     } on FirebaseFunctionsException catch (error) {
