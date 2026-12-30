@@ -13,7 +13,7 @@ class _DonorListingsScreenState extends State<DonorListingsScreen> {
   final _formKey = GlobalKey<FormState>();
   final _fields = <String, TextEditingController>{
     for (final key in [
-      'title','description','quantity','manufacturedDate','expiryDate',
+      'title','batchCode','description','quantity','manufacturedDate','expiryDate',
       'pickupStart','pickupEnd','allergens','locality','district','state',
       'pincode','exactPickupAddress',
     ]) key: TextEditingController(),
@@ -46,6 +46,7 @@ class _DonorListingsScreenState extends State<DonorListingsScreen> {
       final result = await FirebaseFunctions.instance.httpsCallable('publishFoodListing').call({
         'listing': {
           'title': raw('title'),
+          'batchCode': raw('batchCode'),
           'description': raw('description'),
           'foodCategory': _foodCategory,
           'packagingType': _packagingType,
@@ -101,6 +102,8 @@ class _DonorListingsScreenState extends State<DonorListingsScreen> {
       const SizedBox(height: 16),
       Form(key: _formKey, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         _text('title', 'Food name'),
+        const SizedBox(height: 12),
+        _text('batchCode', 'Batch / lot number'),
         const SizedBox(height: 12),
         _text('description', 'Description', maxLines: 3),
         const SizedBox(height: 12),
