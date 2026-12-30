@@ -1,0 +1,28 @@
+# Data model proposal (not yet deployed)
+
+This is a conceptual model for review in later modules. Exact field schemas, retention periods and indexes must be finalized before implementation.
+
+## Collections
+
+- `users/{uid}`: identity profile, declared role, account state, verification state and timestamps. Client cannot self-assign privileged roles or verification.
+- `organisations/{orgId}`: legal identity, registration evidence/reference, accepted food categories, capacity by unit/category, storage capability, opening hours, service area, active/verified status.
+- `volunteers/{uid}`: verification state, availability, vehicle/transport capability and service area.
+- `listings/{listingId}`: donor reference, food identity/category, quantity/unit, batch, manufacture/date fields, packaging/storage observations, allergen declaration, pickup window, approximate location, private exact-location reference, evidence object paths and lifecycle status.
+- `portions/{portionId}`: listing reference, NGO reference, allocated quantity/unit, reservation state, offer deadline, acceptance and handover/delivery/distribution references.
+- `offers/{offerId}`: portion reference, recipient, status, server-created expiry and response metadata.
+- `pickupTasks/{taskId}`: portion reference, assigned collector, pickup window, one-time handover challenge metadata and task state.
+- `inspections/{inspectionId}`: inspected quantity, rejected quantity, reason codes, human inspector, time and relevant temperature observation.
+- `distributions/{distributionId}`: portion reference, quantity, distribution area, date/time and responsible organisation/person.
+- `safetyPolicies/{version}`: approved deterministic constraints, effective dates, author and approval evidence.
+- `auditEvents/{eventId}`: append-only actor, action, entity, reason, server timestamp and correlation identifier.
+
+## Data rules
+
+- Use server timestamps for authoritative events.
+- Store quantities with explicit units; never compare incompatible units.
+- Store dates as typed timestamps/date-only values with a documented timezone policy.
+- Distinguish use-by and best-before semantics; never silently convert one into the other.
+- Keep exact location and sensitive identity evidence in restricted documents/paths.
+- Store image object paths and metadata, not public download URLs as authorization.
+- Prefer immutable events for state history; corrections should append compensating events rather than erase history.
+- Do not put beneficiary personal data into public listings or analytics.
