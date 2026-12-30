@@ -73,6 +73,11 @@ function requirePincodeList(value: unknown): string[] {
   return [...new Set(value.map((item) => item.trim()))];
 }
 
+export function canApproveProfile(policyVersion: unknown, evidenceReviewed: unknown): boolean {
+  return typeof policyVersion === 'string' &&
+    policyVersion.trim().length > 0 && evidenceReviewed === true;
+}
+
 export function normalizeRoleProfile(role: string, input: ProfileInput): ProfileInput {
   const common = {
     contactName: requireString(input, 'contactName'),
@@ -246,7 +251,7 @@ export const adminReviewProfile = onCall(async (request) => {
 
   const policyVersion = process.env.PROFILE_VERIFICATION_POLICY_VERSION;
   const evidenceReviewed = request.data?.evidenceReviewed === true;
-  if (decision === 'approve' && (!policyVersion || !evidenceReviewed)) {
+  if (decision === 'approve' && !canApproveProfile(policyVersion, evidenceReviewed)) {
     throw new HttpsError(
       'failed-precondition',
       'Approval is disabled until a verification policy version is configured and the reviewer attests that required evidence was checked.',
