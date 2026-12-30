@@ -432,7 +432,7 @@ export const publishFoodListing = onCall(async (request) => {
   if (request.auth.token.role !== 'donor' || request.auth.token.verified !== true) {
     throw new HttpsError('permission-denied', 'Only verified donors can publish food listings.');
   }
-  const input = validateListingInput(request.data?.listing ?? {});
+  const input = validateListingInput((request.data?.listing ?? {}) as ProfileInput);
   const db = getFirestore();
   const uid = request.auth.uid;
   const userSnapshot = await db.collection('users').doc(uid).get();
