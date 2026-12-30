@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../admin/admin_verification_screen.dart';
 import '../profile/profile_submission_screen.dart';
 import '../donor/donor_listings_screen.dart';
+import '../ngo/ngo_operations_screen.dart';
 
 class SignedInScreen extends StatefulWidget {
   const SignedInScreen({required this.user, super.key});
@@ -86,6 +87,17 @@ class _SignedInScreenState extends State<SignedInScreen> {
                         ),
                         icon: const Icon(Icons.assignment_ind_outlined),
                         label: const Text('Complete profile / view status'),
+                      ),
+                    ),
+                  if (_role == 'ngo')
+                    SizedBox(
+                      width: double.infinity,
+                      child: FilledButton.icon(
+                        onPressed: () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(builder: (_) => const NgoOperationsScreen()),
+                        ),
+                        icon: const Icon(Icons.warehouse_outlined),
+                        label: const Text('NGO needs & storage details'),
                       ),
                     ),
                   if (_role == 'donor' && _verified)
