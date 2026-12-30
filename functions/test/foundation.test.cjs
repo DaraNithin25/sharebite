@@ -161,4 +161,5 @@ test('listing intake rejects invalid quantities, units, and allergen declaration
   assert.throws(() => validateListingInput(validListing({ quantity: 0 })));
   assert.throws(() => validateListingInput(validListing({ unit: 'servings' })));
   assert.throws(() => validateListingInput(validListing({ allergens: 'unknown' })));
+  assert.throws(() => validateListingInput(validListing({ allergens: [] })));
 });
