@@ -7,8 +7,8 @@ initializeApp();
 
 export const backendFoundation = Object.freeze({
   application: 'ShareBite',
-  module: 3,
-  status: 'donor-food-listings',
+  module: 4,
+  status: 'ngo-needs-capacity-storage',
 });
 
 const allowedRequestedRoles = new Set(['donor', 'ngo', 'volunteer']);
@@ -498,4 +498,50 @@ export const getMyFoodListings = onCall(async (request) => {
     .limit(50)
     .get();
   return { listings: snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() })) };
+});
+
+const ngoFoodCategories = new Set(['sealedShelfStable', 'sealedChilled', 'sealedFrozen']);
+const ngoCapacityFields = ['sealedShelfStable', 'sealedChilled', 'sealedFrozen'] as const;
+export function validateNgoOperationsInput(input: Record<string, unknown>) {
+  const categories = input.acceptedFoodCategories;
+  if (!Array.isArray(categories) || categories.length < 1 || categories.length > 3 || !categories.every((item) => typeof item === 'string' && ngoFoodCategories.has(item))) throw new HttpsError('invalid-argument', 'Select at least one supported packaged-food category.');
+  const servicePincodes = requirePincodeList(input.servicePincodes);
+  const needsInput = input.weeklyNeedKg, storageInput = input.storage;
+  if (!needsInput || typeof needsInput !== 'object' || Array.isArray(needsInput) || !storageInput || typeof storageInput !== 'object' || Array.isArray(storageInput)) throw new HttpsError('invalid-argument', 'Provide weekly needs and storage details.');
+  const weeklyNeedKg: Record<string, number> = {}, storage: Record<string, {capacityKg:number;currentLoadKg:number}> = {};
+  for (const category of ngoCapacityFields) {
+    const need = (needsInput as Record<string, unknown>)[category], item = (storageInput as Record<string, unknown>)[category];
+    if (categories.includes(category)) {
+      if (typeof need !== 'number' || !Number.isFinite(need) || need <= 0 || need > 100000 || !item || typeof item !== 'object' || Array.isArray(item)) throw new HttpsError('invalid-argument', 'Each accepted category needs a positive weekly need and storage capacity.');
+      const capacityKg = (item as Record<string, unknown>).capacityKg, currentLoadKg = (item as Record<string, unknown>).currentLoadKg;
+      if (typeof capacityKg !== 'number' || !Number.isFinite(capacityKg) || capacityKg <= 0 || capacityKg > 100000 || typeof currentLoadKg !== 'number' || !Number.isFinite(currentLoadKg) || currentLoadKg < 0 || currentLoadKg > capacityKg) throw new HttpsError('invalid-argument', 'Storage load must be between zero and the declared capacity.');
+      weeklyNeedKg[category] = need; storage[category] = {capacityKg, currentLoadKg};
+    }
+  }
+  const operatingNotes = input.operatingNotes === undefined ? '' : input.operatingNotes;
+  if (typeof operatingNotes !== 'string' || operatingNotes.length > 500 || /[<>]/.test(operatingNotes)) throw new HttpsError('invalid-argument', 'Operating notes must be plain text under 500 characters.');
+  return {acceptedFoodCategories:[...new Set(categories as string[])],weeklyNeedKg,storage,servicePincodes,operatingNotes:operatingNotes.trim()};
+}
+export const saveNgoOperationsProfile = onCall(async (request) => {
+  if (!request.auth) throw new HttpsError('unauthenticated', 'Sign in before saving NGO operations.');
+  const uid=request.auth.uid, db=getFirestore(), user=await db.collection('users').doc(uid).get();
+  if (!user.exists || user.get('requestedRole')!=='ngo') throw new HttpsError('permission-denied','Only accounts requesting the NGO role can submit these details.');
+  const roleProfile=await db.collection('roleProfiles').doc(uid).get();
+  if (!roleProfile.exists || roleProfile.get('role')!=='ngo') throw new HttpsError('failed-precondition','Submit your NGO profile before operational details.');
+  const data=validateNgoOperationsInput((request.data?.operations ?? {}) as ProfileInput), ref=db.collection('ngoOperations').doc(uid), now=FieldValue.serverTimestamp(), existing=await ref.get();
+  await db.runTransaction(async transaction => {
+    transaction.set(ref,{uid,...data,selfReported:true,operationalReviewStatus:'not_reviewed',updatedAt:now,createdAt:existing.exists?existing.get('createdAt')??now:now},{merge:true});
+    transaction.create(db.collection('auditEvents').doc(),{actorUid:uid,action:'ngo.operations_profile_saved',entityType:'ngoOperations',entityId:uid,createdAt:now});
+  });
+  return {saved:true,selfReported:true,operationalReviewStatus:'not_reviewed',allocationEligible:false};
+});
+export const getMyNgoOperationsProfile = onCall(async request => {
+  if (!request.auth) throw new HttpsError('unauthenticated','Sign in to view NGO operations.');
+  const db=getFirestore(),uid=request.auth.uid,user=await db.collection('users').doc(uid).get();
+  if (!user.exists || user.get('requestedRole')!=='ngo') throw new HttpsError('permission-denied','NGO account required.');
+  const snapshot=await db.collection('ngoOperations').doc(uid).get();
+  if (!snapshot.exists) return {operations:null};
+  const data=snapshot.data()??{},storage=(data.storage??{}) as Record<string,{capacityKg:number;currentLoadKg:number}>,declaredAvailableKg:Record<string,number>={};
+  for(const category of Object.keys(storage)) declaredAvailableKg[category]=Math.max(0,storage[category].capacityKg-storage[category].currentLoadKg);
+  return {operations:{...data,declaredAvailableKg}};
 });
