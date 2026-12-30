@@ -136,6 +136,9 @@ export const submitRoleProfile = onCall(async (request) => {
 
   const user = userSnapshot.data() ?? {};
   const role = user.requestedRole;
+  if (user.verificationStatus === 'verified' && user.role === role) {
+    throw new HttpsError('failed-precondition', 'Your profile is verified. Contact support to request a change.');
+  }
   if (!isAllowedRequestedRole(role)) {
     throw new HttpsError('failed-precondition', 'No valid requested account role was found.');
   }
@@ -146,8 +149,12 @@ export const submitRoleProfile = onCall(async (request) => {
 
   await db.runTransaction(async (transaction) => {
     const latestUser = await transaction.get(userRef);
-    if (!latestUser.exists || latestUser.data()?.requestedRole !== role) {
+    const latestData = latestUser.data() ?? {};
+    if (!latestUser.exists || latestData.requestedRole !== role) {
       throw new HttpsError('aborted', 'Account role changed. Refresh and try again.');
+    }
+    if (latestData.verificationStatus === 'verified' && latestData.role === role) {
+      throw new HttpsError('failed-precondition', 'Your profile is verified. Contact support to request a change.');
     }
     transaction.set(profileRef, {
       uid,
@@ -216,7 +223,6 @@ export const getVerificationQueue = onCall(async (request) => {
       email: doc.get('email') ?? null,
       requestedRole: doc.get('requestedRole') ?? null,
       profileStatus: doc.get('profileStatus') ?? 'missing',
-      submittedAt: null,
       profile: profile.exists ? profile.data() : null,
     };
   }));
