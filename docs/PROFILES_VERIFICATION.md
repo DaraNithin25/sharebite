@@ -25,7 +25,8 @@ Profiles are stored in `roleProfiles/{uid}`, a private collection. The user docu
 
 - Submission does not grant a role.
 - Only an existing verified administrator can call `getVerificationQueue` and `adminReviewProfile`.
-- Approval assigns the requested role and verified custom claims.
+- Approval is fail-closed unless the server environment variable `PROFILE_VERIFICATION_POLICY_VERSION` is configured and the reviewer explicitly attests that the required evidence was checked.
+- Once that gate is configured, approval assigns the requested role and verified custom claims and records the policy version and reviewer attestation.
 - Rejection requires a review note and leaves the account role pending.
 - A rejected user may correct and resubmit the profile.
 - A verified user cannot overwrite the verified profile through the self-service submission endpoint.
@@ -36,7 +37,7 @@ Profiles are stored in `roleProfiles/{uid}`, a private collection. The user docu
 - A phone number and PIN code are format-checked only; neither proves identity, address, legal registration or service capability.
 - The registration category is a self-declared field, not proof of registration.
 - No identity numbers, bank details, certificates or document uploads are requested or stored by this module.
-- Evidence requirements, reviewer checklist, retention period, appeal process and role-specific verification standards need explicit policy approval before document collection is enabled.
+- Evidence requirements, reviewer checklist, retention period, appeal process and role-specific verification standards need explicit policy approval before the `PROFILE_VERIFICATION_POLICY_VERSION` gate is configured or document collection is enabled.
 - Administrator verification is not food-safety certification and does not make an NGO automatically eligible for every listing.
 
 ## Local checks
