@@ -27,3 +27,10 @@ This is a conceptual model for review in later modules. Exact field schemas, ret
 - Store image object paths and metadata, not public download URLs as authorization.
 - Prefer immutable events for state history; corrections should append compensating events rather than erase history.
 - Do not put beneficiary personal data into public listings or analytics.
+
+
+## Module 3 — donor food listings
+
+The initial donor listing workflow is restricted to verified donors and packaged food only. Cooked food, damaged/unknown packaging condition, unknown storage condition, and expired declared dates are rejected. Listings capture food category, packaging type, date semantics, manufacture/expiry dates, quantity/unit, allergens, storage condition, pickup window and approximate locality. Exact pickup address is stored separately in `listingPrivate/{listingId}` and is not returned by donor listing queries. Photos are deferred until a separate Storage policy and retention review is completed.
+
+The listing validator is a deterministic intake gate, not a food-safety certification. A successful listing means only that submitted fields passed basic application validation; it does not prove authenticity, temperature history, legal eligibility or fitness for consumption. Recipient matching, reservation and handover are not part of this module.
