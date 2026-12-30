@@ -7,8 +7,8 @@ initializeApp();
 
 export const backendFoundation = Object.freeze({
   application: 'ShareBite',
-  module: 5,
-  status: 'deterministic-food-safety-and-eligibility-gates',
+  module: 6,
+  status: 'weighted-ngo-ranking-and-dry-run-allocation-planner',
 });
 
 const allowedRequestedRoles = new Set(['donor', 'ngo', 'volunteer']);
@@ -511,7 +511,7 @@ export function evaluateListingSafetyGate(listing: Record<string, unknown>, nowM
   const expiryDate = listing.expiryDate;
   const dateType = listing.dateType;
   const category = listing.foodCategory;
-  if (typeof expiryDate !== 'string' || !/^\\d{4}-\\d{2}-\\d{2}$/.test(expiryDate) ||
+  if (typeof expiryDate !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(expiryDate) ||
       Number.isNaN(Date.parse(`${expiryDate}T23:59:59.999Z`))) {
     reasons.push('invalid_or_missing_date');
   } else if (Date.parse(`${expiryDate}T23:59:59.999Z`) <= nowMs) {
@@ -676,3 +676,28 @@ export const getMyNgoOperationsProfile = onCall(async request => {
   for(const category of Object.keys(storage)) declaredAvailableKg[category]=Math.max(0,storage[category].capacityKg-storage[category].currentLoadKg);
   return {operations:{...data,declaredAvailableKg}};
 });
+
+export type NgoRankingMetrics = { deadlineSpareTime:number; capacityFit:number; reliability:number; currentNeed:number; fairness:number };
+export function scoreNgoCandidate(metrics:NgoRankingMetrics) {
+  const weights={deadlineSpareTime:0.35,capacityFit:0.25,reliability:0.15,currentNeed:0.15,fairness:0.10} as const;
+  for (const key of Object.keys(weights) as (keyof NgoRankingMetrics)[]) {
+    const value=metrics[key];
+    if(typeof value!=='number'||!Number.isFinite(value)||value<0||value>100) throw new HttpsError('invalid-argument',key+' score must be between 0 and 100.');
+  }
+  const components={deadlineSpareTime:metrics.deadlineSpareTime*weights.deadlineSpareTime,capacityFit:metrics.capacityFit*weights.capacityFit,reliability:metrics.reliability*weights.reliability,currentNeed:metrics.currentNeed*weights.currentNeed,fairness:metrics.fairness*weights.fairness};
+  return {score:Math.round(Object.values(components).reduce((a,b)=>a+b,0)*100)/100,components,weights};
+}
+/** Dry-run only: never reserves stock, creates offers, or overrides Module 5. */
+export function planSplitAllocation(requestedQuantityKg:number, rankedCandidates:Array<{ngoId:string;score:number;availableCapacityKg:number}>, minimumPortionKg:number) {
+  if(!Number.isFinite(requestedQuantityKg)||requestedQuantityKg<=0||!Number.isFinite(minimumPortionKg)||minimumPortionKg<=0||minimumPortionKg>requestedQuantityKg) throw new HttpsError('invalid-argument','A valid requested quantity and explicit minimum portion are required.');
+  const seen=new Set<string>(), candidates=[...rankedCandidates].sort((a,b)=>b.score-a.score||a.ngoId.localeCompare(b.ngoId));
+  const portions:Array<{ngoId:string;quantityKg:number;score:number}>=[]; let remaining=requestedQuantityKg;
+  for(const c of candidates) {
+    if(typeof c.ngoId!=='string'||!c.ngoId.trim()||seen.has(c.ngoId)||!Number.isFinite(c.score)||c.score<0||c.score>100||!Number.isFinite(c.availableCapacityKg)||c.availableCapacityKg<0) throw new HttpsError('invalid-argument','Invalid or duplicate NGO allocation candidate.');
+    seen.add(c.ngoId); const quantityKg=Math.min(remaining,c.availableCapacityKg);
+    if(quantityKg<minimumPortionKg) continue;
+    portions.push({ngoId:c.ngoId,quantityKg,score:c.score}); remaining=Math.round((remaining-quantityKg)*1e6)/1e6;
+    if(remaining<=0) break;
+  }
+  return {status:'preview_only',allocationEnabled:false,requestedQuantityKg,plannedQuantityKg:requestedQuantityKg-remaining,unallocatedQuantityKg:remaining,portions,reason:'safety_and_allocation_policy_approval_required'};
+}
