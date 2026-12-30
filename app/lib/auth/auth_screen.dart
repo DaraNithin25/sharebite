@@ -162,7 +162,7 @@ class _AuthScreenState extends State<AuthScreen> {
                       if (_registering) ...[
                         const SizedBox(height: 12),
                         DropdownButtonFormField<String>(
-                          value: _requestedRole,
+                          initialValue: _requestedRole,
                           decoration: const InputDecoration(labelText: 'I want to join as'),
                           items: const [
                             DropdownMenuItem(value: 'donor', child: Text('Food donor')),
