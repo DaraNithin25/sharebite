@@ -1,5 +1,4 @@
 import 'package:cloud_functions/cloud_functions.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:material_ui/material_ui.dart';
 
 class DonorListingsScreen extends StatefulWidget {
@@ -42,7 +41,7 @@ class _DonorListingsScreenState extends State<DonorListingsScreen> {
     if (!_formKey.currentState!.validate()) return;
     setState(() { _saving = true; _message = null; });
     try {
-      final raw = (key) => _fields[key]!.text.trim();
+      String raw(String key) => _fields[key]!.text.trim();
       final result = await FirebaseFunctions.instance.httpsCallable('publishFoodListing').call({
         'listing': {
           'title': raw('title'),
@@ -88,7 +87,7 @@ class _DonorListingsScreenState extends State<DonorListingsScreen> {
 
   Widget _choice(String label, String value, List<DropdownMenuItem<String>> items, ValueChanged<String?> changed) =>
       DropdownButtonFormField<String>(
-        value: value,
+        initialValue: value,
         decoration: InputDecoration(labelText: label, border: const OutlineInputBorder()),
         items: items,
         onChanged: changed,
