@@ -57,7 +57,7 @@ function requirePhone(input: ProfileInput): string {
   return value.trim();
 }
 
-function requirePincode(input: ProfileInput): string {
+function requirePincode(input: { pincode: unknown }): string {
   const value = input.pincode;
   if (!isIndianPincode(value)) {
     throw new HttpsError('invalid-argument', 'Enter a valid six-digit Indian PIN code.');
