@@ -35,3 +35,8 @@ This is a conceptual model for review in later modules. Exact field schemas, ret
 The initial donor listing workflow requires a batch/lot identifier and a non-empty allergen declaration. It is restricted to verified donors and packaged food only. Cooked food, damaged/unknown packaging condition, unknown storage condition, and expired declared dates are rejected. Listings capture food category, packaging type, date semantics, manufacture/expiry dates, quantity/unit, allergens, storage condition, pickup window and approximate locality. Exact pickup address is stored separately in `listingPrivate/{listingId}` and is not returned by donor listing queries. Photos are deferred until a separate Storage policy and retention review is completed.
 
 The listing validator is a deterministic intake gate, not a food-safety certification. A successful listing means only that submitted fields passed basic application validation; it does not prove authenticity, temperature history, legal eligibility or fitness for consumption. Recipient matching, reservation and handover are not part of this module.
+
+
+## Module 5 — deterministic safety and NGO eligibility gates
+
+Listing safety assessments are derived server-side and returned to the donor; they are not safety certificates. A passing data check remains `review_required` until the original label, handling/storage history and human inspection are evidenced and approved under a versioned policy. NGO eligibility is fail-closed and checks verified role, operational review, food category, service PIN and comparable kg/g capacity. It currently always denies allocation until food-safety and allocation policies are explicitly approved.
