@@ -1,3 +1,4 @@
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -17,6 +18,7 @@ class SignedInScreen extends StatefulWidget {
 class _SignedInScreenState extends State<SignedInScreen> {
   String _role = 'pending';
   bool _verified = false;
+  String? _requestedRole;
   bool _loading = true;
 
   @override
@@ -32,9 +34,19 @@ class _SignedInScreenState extends State<SignedInScreen> {
       final claims = token.claims ?? <String, dynamic>{};
       _role = claims['role'] as String? ?? 'pending';
       _verified = claims['verified'] == true;
+      try {
+        final context = await FirebaseFunctions.instance
+            .httpsCallable('getMyProfileContext')
+            .call();
+        final profileContext = Map<String, dynamic>.from(context.data as Map);
+        _requestedRole = profileContext['requestedRole'] as String?;
+      } on FirebaseFunctionsException {
+        _requestedRole = null;
+      }
     } on FirebaseAuthException {
       _role = 'pending';
       _verified = false;
+      _requestedRole = null;
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -89,7 +101,7 @@ class _SignedInScreenState extends State<SignedInScreen> {
                         label: const Text('Complete profile / view status'),
                       ),
                     ),
-                  if (_role == 'ngo')
+                  if (_role == 'ngo' || _requestedRole == 'ngo')
                     SizedBox(
                       width: double.infinity,
                       child: FilledButton.icon(
