@@ -61,3 +61,8 @@ The checked-in Firestore and Storage rules deny client access by default. Do not
 - Legal interpretation and operational procedures require qualified India/FSSAI review before launch.
 
 See [Architecture](docs/ARCHITECTURE.md), [Food safety boundaries](docs/FOOD_SAFETY.md), [Security](docs/SECURITY.md), [Compliance review](docs/COMPLIANCE.md) and [Test strategy](docs/TEST_STRATEGY.md).
+
+
+## Continuous integration
+
+GitHub Actions checks Flutter analysis/widget tests and the TypeScript Functions build/unit tests. Check the repository Actions tab for the latest run; a workflow definition being committed does not itself prove the checks have passed.
