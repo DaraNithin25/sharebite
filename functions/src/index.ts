@@ -381,7 +381,7 @@ export function validateListingInput(input: Record<string, unknown>, nowMs = Dat
     throw new HttpsError('failed-precondition', 'Food dates are invalid or the declared expiry has passed.');
   }
   const allergens = input.allergens;
-  if (!Array.isArray(allergens) || allergens.length > 30 ||
+  if (!Array.isArray(allergens) || allergens.length < 1 || allergens.length > 30 ||
       !allergens.every((item) => typeof item === 'string' && item.trim().length > 0 && item.length <= 60)) {
     throw new HttpsError('invalid-argument', 'Provide a valid allergen declaration (use “none declared” only when appropriate).');
   }
@@ -406,6 +406,7 @@ export function validateListingInput(input: Record<string, unknown>, nowMs = Dat
   const allergenList = [...new Set(allergens.map((item) => item.trim()))];
   return {
     title: textField('title'),
+    batchCode: textField('batchCode', 1, 80),
     description: textField('description', 5, 500),
     foodCategory,
     packagingType,
@@ -447,6 +448,7 @@ export const publishFoodListing = onCall(async (request) => {
     transaction.create(listingRef, {
       donorUid: uid,
       title: input.title,
+      batchCode: input.batchCode,
       description: input.description,
       foodCategory: input.foodCategory,
       packagingType: input.packagingType,
