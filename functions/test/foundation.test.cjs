@@ -5,6 +5,7 @@ const {
   isAllowedRequestedRole,
   isIndianPhone,
   isIndianPincode,
+  canApproveProfile,
   normalizeRoleProfile,
 } = require('../lib/index.js');
 
@@ -87,4 +88,11 @@ test('volunteer profile requires a supported transport mode', () => {
 
 test('unknown roles cannot submit a profile', () => {
   assert.throws(() => normalizeRoleProfile('admin', common));
+});
+
+test('profile approval requires a configured policy and evidence attestation', () => {
+  assert.equal(canApproveProfile('2026-01', true), true);
+  assert.equal(canApproveProfile('', true), false);
+  assert.equal(canApproveProfile(undefined, true), false);
+  assert.equal(canApproveProfile('2026-01', false), false);
 });
