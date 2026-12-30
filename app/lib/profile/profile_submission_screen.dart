@@ -205,13 +205,19 @@ class _ProfileSubmissionScreenState extends State<ProfileSubmissionScreen> {
                                     _transportMode = value ?? 'walking'),
                               ),
                             const SizedBox(height: 20),
-                            FilledButton(
-                              onPressed: _saving ? null : _submit,
-                              child: _saving
-                                  ? const SizedBox(height: 18, width: 18,
-                                      child: CircularProgressIndicator(strokeWidth: 2))
-                                  : const Text('Submit for review'),
-                            ),
+                            if (_verificationStatus == 'verified')
+                              const Text(
+                                'Your profile is verified. Contact support if your details need to change.',
+                                textAlign: TextAlign.center,
+                              )
+                            else
+                              FilledButton(
+                                onPressed: _saving ? null : _submit,
+                                child: _saving
+                                    ? const SizedBox(height: 18, width: 18,
+                                        child: CircularProgressIndicator(strokeWidth: 2))
+                                    : const Text('Submit for review'),
+                              ),
                           ],
                         ),
                       ),
