@@ -40,3 +40,8 @@ The listing validator is a deterministic intake gate, not a food-safety certific
 ## Module 5 — deterministic safety and NGO eligibility gates
 
 Listing safety assessments are derived server-side and returned to the donor; they are not safety certificates. A passing data check remains `review_required` until the original label, handling/storage history and human inspection are evidenced and approved under a versioned policy. NGO eligibility is fail-closed and checks verified role, operational review, food category, service PIN and comparable kg/g capacity. It currently always denies allocation until food-safety and allocation policies are explicitly approved.
+
+
+## Module 6 — ranking and split preview
+
+NGO ranking uses five normalized 0–100 dimensions with fixed weights: deadline spare time (35%), capacity fit (25%), reliability (15%), current need (15%) and fairness (10%). The module accepts these dimensions as inputs; their derivation and data provenance require explicit definitions before operational use. A deterministic split planner accepts an explicit minimum portion and kg capacities, respects capacity, avoids below-minimum fragments, and reports unallocated remainder. Its output is `preview_only`; it does not create reservations, offers, or Firestore writes. Module 5 remains the authoritative fail-closed safety/eligibility gate, so no candidate becomes allocation-eligible in this module.
