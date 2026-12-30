@@ -504,23 +504,51 @@ const ngoFoodCategories = new Set(['sealedShelfStable', 'sealedChilled', 'sealed
 const ngoCapacityFields = ['sealedShelfStable', 'sealedChilled', 'sealedFrozen'] as const;
 export function validateNgoOperationsInput(input: Record<string, unknown>) {
   const categories = input.acceptedFoodCategories;
-  if (!Array.isArray(categories) || categories.length < 1 || categories.length > 3 || !categories.every((item) => typeof item === 'string' && ngoFoodCategories.has(item))) throw new HttpsError('invalid-argument', 'Select at least one supported packaged-food category.');
+  if (!Array.isArray(categories) || categories.length < 1 || categories.length > 3 ||
+      !categories.every((item) => typeof item === 'string' && ngoFoodCategories.has(item)) ||
+      new Set(categories).size !== categories.length) {
+    throw new HttpsError('invalid-argument', 'Select each supported packaged-food category at most once.');
+  }
   const servicePincodes = requirePincodeList(input.servicePincodes);
   const needsInput = input.weeklyNeedKg, storageInput = input.storage;
-  if (!needsInput || typeof needsInput !== 'object' || Array.isArray(needsInput) || !storageInput || typeof storageInput !== 'object' || Array.isArray(storageInput)) throw new HttpsError('invalid-argument', 'Provide weekly needs and storage details.');
-  const weeklyNeedKg: Record<string, number> = {}, storage: Record<string, {capacityKg:number;currentLoadKg:number}> = {};
+  if (!needsInput || typeof needsInput !== 'object' || Array.isArray(needsInput) ||
+      !storageInput || typeof storageInput !== 'object' || Array.isArray(storageInput)) {
+    throw new HttpsError('invalid-argument', 'Provide weekly needs and storage details.');
+  }
+  const weeklyNeedKg: Record<string, number> = {};
+  const storage: Record<string, {capacityKg: number; currentLoadKg: number}> = {};
   for (const category of ngoCapacityFields) {
-    const need = (needsInput as Record<string, unknown>)[category], item = (storageInput as Record<string, unknown>)[category];
+    const need = (needsInput as Record<string, unknown>)[category];
+    const item = (storageInput as Record<string, unknown>)[category];
     if (categories.includes(category)) {
-      if (typeof need !== 'number' || !Number.isFinite(need) || need <= 0 || need > 100000 || !item || typeof item !== 'object' || Array.isArray(item)) throw new HttpsError('invalid-argument', 'Each accepted category needs a positive weekly need and storage capacity.');
-      const capacityKg = (item as Record<string, unknown>).capacityKg, currentLoadKg = (item as Record<string, unknown>).currentLoadKg;
-      if (typeof capacityKg !== 'number' || !Number.isFinite(capacityKg) || capacityKg <= 0 || capacityKg > 100000 || typeof currentLoadKg !== 'number' || !Number.isFinite(currentLoadKg) || currentLoadKg < 0 || currentLoadKg > capacityKg) throw new HttpsError('invalid-argument', 'Storage load must be between zero and the declared capacity.');
-      weeklyNeedKg[category] = need; storage[category] = {capacityKg, currentLoadKg};
+      if (typeof need !== 'number' || !Number.isFinite(need) || need <= 0 ||
+          need > 100000 || !item || typeof item !== 'object' || Array.isArray(item)) {
+        throw new HttpsError('invalid-argument', 'Each accepted category needs a positive weekly need and storage capacity.');
+      }
+      const capacityKg = (item as Record<string, unknown>).capacityKg;
+      const currentLoadKg = (item as Record<string, unknown>).currentLoadKg;
+      if (typeof capacityKg !== 'number' || !Number.isFinite(capacityKg) ||
+          capacityKg <= 0 || capacityKg > 100000 ||
+          typeof currentLoadKg !== 'number' || !Number.isFinite(currentLoadKg) ||
+          currentLoadKg < 0 || currentLoadKg > capacityKg) {
+        throw new HttpsError('invalid-argument', 'Storage load must be between zero and the declared capacity.');
+      }
+      weeklyNeedKg[category] = need;
+      storage[category] = {capacityKg, currentLoadKg};
     }
   }
   const operatingNotes = input.operatingNotes === undefined ? '' : input.operatingNotes;
-  if (typeof operatingNotes !== 'string' || operatingNotes.length > 500 || /[<>]/.test(operatingNotes)) throw new HttpsError('invalid-argument', 'Operating notes must be plain text under 500 characters.');
-  return {acceptedFoodCategories:[...new Set(categories as string[])],weeklyNeedKg,storage,servicePincodes,operatingNotes:operatingNotes.trim()};
+  if (typeof operatingNotes !== 'string' || operatingNotes.trim().length > 500 ||
+      /[<>]/.test(operatingNotes)) {
+    throw new HttpsError('invalid-argument', 'Operating notes must be plain text under 500 characters.');
+  }
+  return {
+    acceptedFoodCategories: [...categories] as string[],
+    weeklyNeedKg,
+    storage,
+    servicePincodes,
+    operatingNotes: operatingNotes.trim(),
+  };
 }
 export const saveNgoOperationsProfile = onCall(async (request) => {
   if (!request.auth) throw new HttpsError('unauthenticated', 'Sign in before saving NGO operations.');
