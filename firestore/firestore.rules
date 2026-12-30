@@ -28,6 +28,13 @@ service cloud.firestore {
       allow create, update, delete: if false;
     }
 
+    // NGO operational declarations are self-reported and server-written only.
+    match /ngoOperations/{userId} {
+      allow get: if signedIn() && (request.auth.uid == userId || isVerifiedAdmin());
+      allow list: if isVerifiedAdmin();
+      allow create, update, delete: if false;
+    }
+
     // Audit records are written by trusted server code only.
     match /auditEvents/{eventId} {
       allow read: if isVerifiedAdmin();
