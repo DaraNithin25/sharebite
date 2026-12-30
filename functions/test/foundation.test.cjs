@@ -21,8 +21,8 @@ const common = {
 test('backend identifies the profiles and verification module', () => {
   assert.deepEqual(backendFoundation, {
     application: 'ShareBite',
-    module: 3,
-    status: 'donor-food-listings',
+    module: 4,
+    status: 'ngo-needs-capacity-storage',
   });
 });
 
