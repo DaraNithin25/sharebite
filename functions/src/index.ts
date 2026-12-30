@@ -348,7 +348,7 @@ export function validateListingInput(input: Record<string, unknown>, nowMs = Dat
   };
   const dateField = (key: string) => {
     const value = input[key];
-    if (typeof value !== 'string' || !/^\\d{4}-\\d{2}-\\d{2}$/.test(value)) {
+    if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
       throw new HttpsError('invalid-argument', `Enter ${key} as YYYY-MM-DD.`);
     }
     const parsed = new Date(`${value}T00:00:00.000Z`);
@@ -370,7 +370,7 @@ export function validateListingInput(input: Record<string, unknown>, nowMs = Dat
   const pickupStart = input.pickupStart;
   const pickupEnd = input.pickupEnd;
   if (typeof pickupStart !== 'string' || typeof pickupEnd !== 'string' ||
-      !/(?:Z|[+-]\\d{2}:\\d{2})$/.test(pickupStart) || !/(?:Z|[+-]\\d{2}:\\d{2})$/.test(pickupEnd) ||
+      !/(?:Z|[+-]\d{2}:\d{2})$/.test(pickupStart) || !/(?:Z|[+-]\d{2}:\d{2})$/.test(pickupEnd) ||
       !Number.isFinite(Date.parse(pickupStart)) || !Number.isFinite(Date.parse(pickupEnd)) ||
       Date.parse(pickupStart) <= nowMs || Date.parse(pickupEnd) <= Date.parse(pickupStart)) {
     throw new HttpsError('invalid-argument', 'Pickup window must be a future, valid start and end time.');
