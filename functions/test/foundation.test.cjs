@@ -2,6 +2,8 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const {
   backendFoundation,
+  evaluateListingSafetyGate,
+  evaluateNgoEligibility,
   isAllowedRequestedRole,
   isIndianPhone,
   isIndianPincode,
@@ -21,8 +23,8 @@ const common = {
 test('backend identifies the profiles and verification module', () => {
   assert.deepEqual(backendFoundation, {
     application: 'ShareBite',
-    module: 4,
-    status: 'ngo-needs-capacity-storage',
+    module: 5,
+    status: 'deterministic-food-safety-and-eligibility-gates',
   });
 });
 
@@ -174,4 +176,53 @@ test('NGO operations rejects duplicate categories, non-finite values and oversiz
   assert.throws(()=>validateNgoOperationsInput(validNgoOperations({weeklyNeedKg:{sealedShelfStable:Infinity,sealedChilled:20}})));
   assert.throws(()=>validateNgoOperationsInput(validNgoOperations({storage:{sealedShelfStable:{capacityKg:10,currentLoadKg:-1},sealedChilled:{capacityKg:30,currentLoadKg:0}}})));
   assert.throws(()=>validateNgoOperationsInput(validNgoOperations({servicePincodes:Array(21).fill('501301')})));
+});
+
+
+test('safety gate never certifies a listing or allows allocation from donor declarations', () => {
+  const now = Date.parse('2026-12-30T00:00:00Z');
+  const listing = {
+    foodCategory: 'sealedShelfStable', packagingType: 'manufacturerSealed',
+    condition: 'intact', storageCondition: 'ambient', dateType: 'useBy',
+    expiryDate: '2027-01-30',
+  };
+  const result = evaluateListingSafetyGate(listing, now);
+  assert.equal(result.status, 'review_required');
+  assert.equal(result.allocationEligible, false);
+  assert.equal(result.certification, false);
+  assert.ok(result.reasons.includes('original_package_label_not_independently_verified'));
+  assert.equal(evaluateListingSafetyGate({...listing, expiryDate:'2026-12-01'}, now).status, 'blocked');
+  assert.ok(evaluateListingSafetyGate({...listing, expiryDate:'2026-12-01'}, now).reasons.includes('use_by_date_elapsed'));
+});
+
+test('chilled and frozen listings require temperature evidence review', () => {
+  for (const [foodCategory, storageCondition] of [['sealedChilled','chilled'],['sealedFrozen','frozen']]) {
+    const result = evaluateListingSafetyGate({
+      foodCategory, packagingType:'manufacturerSealed', condition:'intact',
+      storageCondition, dateType:'useBy', expiryDate:'2027-01-30',
+    }, Date.parse('2026-12-30T00:00:00Z'));
+    assert.equal(result.status, 'review_required');
+    assert.ok(result.reasons.includes('temperature_measurement_and_excursion_history_not_recorded'));
+  }
+});
+
+test('NGO eligibility fails closed for unverified, unreviewed or unmatched recipients', () => {
+  const listing = {
+    foodCategory:'sealedShelfStable', quantity:2, unit:'kg',
+    approximateLocation:{pincode:'501301'}, expiryDate:'2027-01-30',
+    dateType:'useBy', packagingType:'manufacturerSealed', condition:'intact',
+    storageCondition:'ambient',
+  };
+  const ngo = {
+    role:'ngo', verificationStatus:'verified', verified:true,
+    operationalReviewStatus:'approved',
+    acceptedFoodCategories:['sealedShelfStable'], servicePincodes:['501301'],
+    storage:{sealedShelfStable:{capacityKg:10,currentLoadKg:2}},
+  };
+  const result = evaluateNgoEligibility(listing, ngo, Date.parse('2026-12-30T00:00:00Z'));
+  assert.equal(result.eligible, false);
+  assert.ok(result.reasons.includes('food_safety_review_not_approved'));
+  assert.ok(result.reasons.includes('allocation_policy_not_yet_approved'));
+  assert.equal(evaluateNgoEligibility(listing, {...ngo, verified:false}, Date.parse('2026-12-30T00:00:00Z')).eligible, false);
+  assert.ok(evaluateNgoEligibility({...listing, unit:'pack'}, ngo).reasons.includes('listing_quantity_not_comparable_to_storage_kg'));
 });
