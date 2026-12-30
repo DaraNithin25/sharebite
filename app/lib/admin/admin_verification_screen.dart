@@ -31,10 +31,14 @@ class _AdminVerificationScreenState extends State<AdminVerificationScreen> {
           .toList();
       if (mounted) setState(() => _entries = rows);
     } on FirebaseFunctionsException catch (error) {
-      if (mounted) setState(() =>
-          _error = error.message ?? 'Could not load verification queue.');
+      if (mounted) {
+        setState(() =>
+            _error = error.message ?? 'Could not load verification queue.');
+      }
     } catch (_) {
-      if (mounted) setState(() => _error = 'Could not load verification queue.');
+      if (mounted) {
+        setState(() => _error = 'Could not load verification queue.');
+      }
     } finally {
       if (mounted) setState(() => _loading = false);
     }
