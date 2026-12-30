@@ -2,7 +2,8 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../admin/admin_verification_screen.dart';
-import '../profile/profile_submission_screen.dart';\nimport '../donor/donor_listings_screen.dart';
+import '../profile/profile_submission_screen.dart';
+import '../donor/donor_listings_screen.dart';
 
 class SignedInScreen extends StatefulWidget {
   const SignedInScreen({required this.user, super.key});
@@ -85,6 +86,17 @@ class _SignedInScreenState extends State<SignedInScreen> {
                         ),
                         icon: const Icon(Icons.assignment_ind_outlined),
                         label: const Text('Complete profile / view status'),
+                      ),
+                    ),
+                  if (_role == 'donor' && _verified)
+                    SizedBox(
+                      width: double.infinity,
+                      child: FilledButton.icon(
+                        onPressed: () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(builder: (_) => const DonorListingsScreen()),
+                        ),
+                        icon: const Icon(Icons.inventory_2_outlined),
+                        label: const Text('Manage food listings'),
                       ),
                     ),
                   if (_role == 'admin' && _verified)
