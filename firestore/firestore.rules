@@ -2,10 +2,25 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Module 0 baseline: no client reads or writes are permitted until
-    // collection-specific, role-aware rules are designed and tested.
-    // Trusted Admin SDK code bypasses these rules and must enforce its own
-    // authorization, validation, and audit requirements.
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedAdmin() {
+      return signedIn()
+        && request.auth.token.role == 'admin'
+        && request.auth.token.verified == true;
+    }
+
+    match /users/{userId} {
+      allow get: if signedIn()
+        && (request.auth.uid == userId || isVerifiedAdmin());
+      allow list: if isVerifiedAdmin();
+      allow create, update, delete: if false;
+    }
+
+    // All other collections stay closed until their module defines
+    // explicit ownership, role, field-validation and access rules.
     match /{document=**} {
       allow read, write: if false;
     }
