@@ -53,6 +53,7 @@ class _AdminVerificationScreenState extends State<AdminVerificationScreen> {
             children: [
               TextField(
                 controller: reasonController,
+                onChanged: (_) => setDialogState(() {}),
                 maxLength: 500,
                 maxLines: 3,
                 decoration: const InputDecoration(
