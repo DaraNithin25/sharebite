@@ -106,10 +106,13 @@ class _ProfileSubmissionScreenState extends State<ProfileSubmissionScreen> {
       }
       await _load();
     } on FirebaseFunctionsException catch (error) {
-      if (mounted) setState(() =>
-          _error = error.message ?? 'Profile submission failed.');
+      if (mounted) {
+        setState(() => _error = error.message ?? 'Profile submission failed.');
+      }
     } catch (_) {
-      if (mounted) setState(() => _error = 'Profile submission failed. Please retry.');
+      if (mounted) {
+        setState(() => _error = 'Profile submission failed. Please retry.');
+      }
     } finally {
       if (mounted) setState(() => _saving = false);
     }
