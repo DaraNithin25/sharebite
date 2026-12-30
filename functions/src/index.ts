@@ -216,7 +216,7 @@ export const getVerificationQueue = onCall(async (request) => {
       email: doc.get('email') ?? null,
       requestedRole: doc.get('requestedRole') ?? null,
       profileStatus: doc.get('profileStatus') ?? 'missing',
-      submittedAt: doc.get('updatedAt')?.toDate?.().toISOString?.() ?? null,
+      submittedAt: null,
       profile: profile.exists ? profile.data() : null,
     };
   }));
@@ -233,7 +233,7 @@ export const adminReviewProfile = onCall(async (request) => {
 
   if (typeof uid !== 'string' || uid.trim().length === 0 ||
       (decision !== 'approve' && decision !== 'reject') ||
-      (reason !== undefined && (typeof reason !== 'string' || reason.length > 500))) {
+      (reason !== undefined && (typeof reason !== 'string' || reason.length > 500)) ||\n      (decision === 'reject' && (typeof reason !== 'string' || reason.trim().length === 0))) {
     throw new HttpsError('invalid-argument', 'Invalid verification review request.');
   }
 
