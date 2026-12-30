@@ -2,6 +2,8 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const {
   backendFoundation,
+  scoreNgoCandidate,
+  planSplitAllocation,
   evaluateListingSafetyGate,
   evaluateNgoEligibility,
   isAllowedRequestedRole,
@@ -23,8 +25,8 @@ const common = {
 test('backend identifies the profiles and verification module', () => {
   assert.deepEqual(backendFoundation, {
     application: 'ShareBite',
-    module: 5,
-    status: 'deterministic-food-safety-and-eligibility-gates',
+    module: 6,
+    status: 'weighted-ngo-ranking-and-dry-run-allocation-planner',
   });
 });
 
@@ -226,3 +228,8 @@ test('NGO eligibility fails closed for unverified, unreviewed or unmatched recip
   assert.equal(evaluateNgoEligibility(listing, {...ngo, verified:false}, Date.parse('2026-12-30T00:00:00Z')).eligible, false);
   assert.ok(evaluateNgoEligibility({...listing, unit:'pack'}, ngo).reasons.includes('listing_quantity_not_comparable_to_storage_kg'));
 });
+
+test('weighted NGO ranking applies five-factor weights',()=>{const r=scoreNgoCandidate({deadlineSpareTime:100,capacityFit:80,reliability:60,currentNeed:40,fairness:20});assert.equal(r.score,72);assert.equal(r.components.deadlineSpareTime,35);assert.throws(()=>scoreNgoCandidate({deadlineSpareTime:101,capacityFit:80,reliability:60,currentNeed:40,fairness:20}));});
+test('split allocation preview respects capacity, minimum portion and deterministic ties',()=>{const r=planSplitAllocation(10,[{ngoId:'ngo-b',score:90,availableCapacityKg:4},{ngoId:'ngo-a',score:90,availableCapacityKg:3},{ngoId:'ngo-c',score:70,availableCapacityKg:10}],2);assert.equal(r.allocationEnabled,false);assert.deepEqual(r.portions.map(p=>[p.ngoId,p.quantityKg]),[['ngo-a',3],['ngo-b',4],['ngo-c',3]]);assert.equal(r.unallocatedQuantityKg,0);});
+test('split allocation skips below-minimum fragments and reports remainder',()=>{const r=planSplitAllocation(5,[{ngoId:'ngo-a',score:90,availableCapacityKg:1.5},{ngoId:'ngo-b',score:80,availableCapacityKg:2}],2);assert.deepEqual(r.portions.map(p=>p.ngoId),['ngo-b']);assert.equal(r.unallocatedQuantityKg,3);});
+test('split allocation rejects invalid quantity and duplicate NGOs',()=>{assert.throws(()=>planSplitAllocation(0,[],1));assert.throws(()=>planSplitAllocation(5,[{ngoId:'x',score:80,availableCapacityKg:5},{ngoId:'x',score:70,availableCapacityKg:5}],1));});
