@@ -4,7 +4,8 @@ This is a conceptual model for review in later modules. Exact field schemas, ret
 
 ## Collections
 
-- `users/{uid}`: identity profile, declared role, account state, verification state and timestamps. Client cannot self-assign privileged roles or verification.
+- `users/{uid}`: identity profile, requested/assigned role, account state, profile/verification state and timestamps.
+- `roleProfiles/{uid}`: private donor, NGO or volunteer profile fields, submission/review state, reviewer attestation and policy version. Client writes are prohibited. Client cannot self-assign privileged roles or verification.
 - `organisations/{orgId}`: legal identity, registration evidence/reference, accepted food categories, capacity by unit/category, storage capability, opening hours, service area, active/verified status.
 - `volunteers/{uid}`: verification state, availability, vehicle/transport capability and service area.
 - `listings/{listingId}`: donor reference, food identity/category, quantity/unit, batch, manufacture/date fields, packaging/storage observations, allergen declaration, pickup window, approximate location, private exact-location reference, evidence object paths and lifecycle status.
