@@ -96,3 +96,69 @@ test('profile approval requires a configured policy and evidence attestation', (
   assert.equal(canApproveProfile(undefined, true), false);
   assert.equal(canApproveProfile('2026-01', false), false);
 });
+
+
+const { validateListingInput } = require('../lib/index.js');
+
+function validListing(overrides = {}) {
+  return {
+    title: 'Sealed dry food packs',
+    description: 'Unopened manufacturer-sealed food packs.',
+    foodCategory: 'sealedShelfStable',
+    packagingType: 'manufacturerSealed',
+    dateType: 'useBy',
+    manufacturedDate: '2026-12-01',
+    expiryDate: '2027-01-30',
+    quantity: 12,
+    unit: 'pack',
+    allergens: ['wheat', 'milk'],
+    condition: 'intact',
+    storageCondition: 'ambient',
+    pickupStart: '2027-01-02T10:00:00+05:30',
+    pickupEnd: '2027-01-02T12:00:00+05:30',
+    locality: 'Ghatkesar',
+    district: 'Medchal-Malkajgiri',
+    state: 'Telangana',
+    pincode: '501301',
+    exactPickupAddress: 'Private donor pickup address, Ghatkesar',
+    ...overrides,
+  };
+}
+
+test('listing intake accepts a valid sealed packaged-food declaration', () => {
+  const listing = validateListingInput(validListing(), Date.parse('2026-12-30T00:00:00Z'));
+  assert.equal(listing.foodCategory, 'sealedShelfStable');
+  assert.equal(listing.quantity, 12);
+  assert.deepEqual(listing.allergens, ['wheat', 'milk']);
+  assert.equal(listing.approximateLocation.pincode, '501301');
+  assert.equal(listing.exactPickupAddress, 'Private donor pickup address, Ghatkesar');
+});
+
+test('listing intake rejects cooked food and non-intact packaging', () => {
+  assert.throws(() => validateListingInput(validListing({ foodCategory: 'cooked' })));
+  assert.throws(() => validateListingInput(validListing({ condition: 'damaged' })));
+  assert.throws(() => validateListingInput(validListing({ condition: 'unknown' })));
+});
+
+test('listing intake rejects expired or inconsistent dates', () => {
+  assert.throws(() => validateListingInput(validListing({ expiryDate: '2026-12-01' }), Date.parse('2026-12-30T00:00:00Z')));
+  assert.throws(() => validateListingInput(validListing({ manufacturedDate: '2027-02-01' }), Date.parse('2026-12-30T00:00:00Z')));
+  assert.throws(() => validateListingInput(validListing({ expiryDate: '2026-02-30' }), Date.parse('2026-01-01T00:00:00Z')));
+});
+
+test('listing intake enforces matching known storage conditions', () => {
+  assert.throws(() => validateListingInput(validListing({ storageCondition: 'unknown' })));
+  assert.throws(() => validateListingInput(validListing({ foodCategory: 'sealedChilled', storageCondition: 'ambient' })));
+  assert.doesNotThrow(() => validateListingInput(validListing({ foodCategory: 'sealedFrozen', storageCondition: 'frozen' })));
+});
+
+test('listing intake requires timezone-aware future pickup windows', () => {
+  assert.throws(() => validateListingInput(validListing({ pickupStart: '2027-01-02T10:00:00' }), Date.parse('2026-12-30T00:00:00Z')));
+  assert.throws(() => validateListingInput(validListing({ pickupEnd: '2027-01-02T09:00:00+05:30' }), Date.parse('2026-12-30T00:00:00Z')));
+});
+
+test('listing intake rejects invalid quantities, units, and allergen declarations', () => {
+  assert.throws(() => validateListingInput(validListing({ quantity: 0 })));
+  assert.throws(() => validateListingInput(validListing({ unit: 'servings' })));
+  assert.throws(() => validateListingInput(validListing({ allergens: 'unknown' })));
+});
