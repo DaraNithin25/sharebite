@@ -1,0 +1,72 @@
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/material.dart';
+
+class SignedInScreen extends StatefulWidget {
+  const SignedInScreen({required this.user, super.key});
+  final User user;
+
+  @override
+  State<SignedInScreen> createState() => _SignedInScreenState();
+}
+
+class _SignedInScreenState extends State<SignedInScreen> {
+  String _role = 'pending';
+  bool _verified = false;
+  bool _loading = true;
+
+  @override
+  void initState() { super.initState(); _refreshClaims(); }
+
+  Future<void> _refreshClaims() async {
+    setState(() => _loading = true);
+    try {
+      final token = await widget.user.getIdTokenResult(true);
+      final claims = token.claims ?? <String, dynamic>{};
+      _role = claims['role'] as String? ?? 'pending';
+      _verified = claims['verified'] == true;
+    } on FirebaseAuthException {
+      _role = 'pending';
+      _verified = false;
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        appBar: AppBar(title: const Text('ShareBite'), actions: [
+          IconButton(tooltip: 'Sign out',
+            onPressed: () => FirebaseAuth.instance.signOut(),
+            icon: const Icon(Icons.logout)),
+        ]),
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 440),
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                const Icon(Icons.account_circle_outlined,
+                    size: 56, color: Color(0xFF176B4D)),
+                const SizedBox(height: 16),
+                Text(widget.user.displayName ?? widget.user.email ?? 'Account',
+                    style: Theme.of(context).textTheme.titleLarge),
+                Text(widget.user.email ?? ''),
+                const SizedBox(height: 20),
+                if (_loading) const CircularProgressIndicator() else ...[
+                  Chip(label: Text('Role: $_role')),
+                  Chip(label: Text(_verified ? 'Verified' : 'Awaiting verification')),
+                  const SizedBox(height: 12),
+                  const Text(
+                    'Role permissions are issued by the trusted backend. '
+                    'Registration alone does not grant NGO or volunteer privileges.',
+                    textAlign: TextAlign.center),
+                  TextButton.icon(onPressed: _refreshClaims,
+                    icon: const Icon(Icons.refresh),
+                    label: const Text('Refresh access status')),
+                ],
+              ]),
+            ),
+          ),
+        ),
+      );
+}
