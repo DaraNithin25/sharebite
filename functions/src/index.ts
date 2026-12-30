@@ -239,7 +239,8 @@ export const adminReviewProfile = onCall(async (request) => {
 
   if (typeof uid !== 'string' || uid.trim().length === 0 ||
       (decision !== 'approve' && decision !== 'reject') ||
-      (reason !== undefined && (typeof reason !== 'string' || reason.length > 500)) ||\n      (decision === 'reject' && (typeof reason !== 'string' || reason.trim().length === 0))) {
+      (reason !== undefined && (typeof reason !== 'string' || reason.length > 500)) ||
+      (decision === 'reject' && (typeof reason !== 'string' || reason.trim().length === 0))) {
     throw new HttpsError('invalid-argument', 'Invalid verification review request.');
   }
 
