@@ -324,3 +324,175 @@ export const adminReviewProfile = onCall(async (request) => {
 
   return { reviewed: true, uid, decision, role: assignedRole, verified };
 });
+
+
+const allowedFoodCategories = new Set(['sealedShelfStable', 'sealedChilled', 'sealedFrozen']);
+const allowedPackaging = new Set(['manufacturerSealed', 'tamperEvident']);
+const allowedDateTypes = new Set(['useBy', 'bestBefore']);
+const allowedUnits = new Set(['kg', 'g', 'litre', 'ml', 'pack', 'box']);
+
+export function validateListingInput(input: Record<string, unknown>, nowMs = Date.now()) {
+  const textField = (key: string, min = 2, max = 120) => {
+    const value = input[key];
+    if (!isSafeText(value, min, max)) {
+      throw new HttpsError('invalid-argument', `Please provide a valid ${key}.`);
+    }
+    return value.trim();
+  };
+  const enumField = (key: string, allowed: Set<string>) => {
+    const value = input[key];
+    if (typeof value !== 'string' || !allowed.has(value)) {
+      throw new HttpsError('invalid-argument', `Invalid ${key}.`);
+    }
+    return value;
+  };
+  const dateField = (key: string) => {
+    const value = input[key];
+    if (typeof value !== 'string' || !/^\\d{4}-\\d{2}-\\d{2}$/.test(value)) {
+      throw new HttpsError('invalid-argument', `Enter ${key} as YYYY-MM-DD.`);
+    }
+    const parsed = new Date(`${value}T00:00:00.000Z`);
+    if (Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== value) {
+      throw new HttpsError('invalid-argument', `Enter a real calendar date for ${key}.`);
+    }
+    return value;
+  };
+  const foodCategory = enumField('foodCategory', allowedFoodCategories);
+  const packagingType = enumField('packagingType', allowedPackaging);
+  const dateType = enumField('dateType', allowedDateTypes);
+  const quantity = input.quantity;
+  if (typeof quantity !== 'number' || !Number.isFinite(quantity) || quantity <= 0 || quantity > 100000) {
+    throw new HttpsError('invalid-argument', 'Quantity must be a positive number within the supported limit.');
+  }
+  const unit = enumField('unit', allowedUnits);
+  const manufacturedDate = dateField('manufacturedDate');
+  const expiryDate = dateField('expiryDate');
+  const pickupStart = input.pickupStart;
+  const pickupEnd = input.pickupEnd;
+  if (typeof pickupStart !== 'string' || typeof pickupEnd !== 'string' ||
+      !Number.isFinite(Date.parse(pickupStart)) || !Number.isFinite(Date.parse(pickupEnd)) ||
+      Date.parse(pickupStart) <= nowMs || Date.parse(pickupEnd) <= Date.parse(pickupStart)) {
+    throw new HttpsError('invalid-argument', 'Pickup window must be a future, valid start and end time.');
+  }
+  if (Date.parse(`${manufacturedDate}T00:00:00.000Z`) > nowMs ||
+      Date.parse(`${expiryDate}T23:59:59.999Z`) <= nowMs ||
+      expiryDate < manufacturedDate) {
+    throw new HttpsError('failed-precondition', 'Food dates are invalid or the declared expiry has passed.');
+  }
+  const allergens = input.allergens;
+  if (!Array.isArray(allergens) || allergens.length > 30 ||
+      !allergens.every((item) => typeof item === 'string' && item.trim().length > 0 && item.length <= 60)) {
+    throw new HttpsError('invalid-argument', 'Provide a valid allergen declaration (use “none declared” only when appropriate).');
+  }
+  const condition = enumField('condition', new Set(['intact', 'damaged', 'unknown']));
+  if (condition !== 'intact') {
+    throw new HttpsError('failed-precondition', 'Only intact packaged food can be listed in this release.');
+  }
+  const storageCondition = enumField('storageCondition', new Set(['ambient', 'chilled', 'frozen', 'unknown']));
+  if (storageCondition === 'unknown' ||
+      (foodCategory === 'sealedChilled' && storageCondition !== 'chilled') ||
+      (foodCategory === 'sealedFrozen' && storageCondition !== 'frozen') ||
+      (foodCategory === 'sealedShelfStable' && storageCondition !== 'ambient')) {
+    throw new HttpsError('failed-precondition', 'Declared storage condition must be known and match the food category.');
+  }
+  const approximateLocation = {
+    locality: textField('locality'),
+    district: textField('district'),
+    state: textField('state'),
+    pincode: requirePincode(input.pincode),
+  };
+  const exactPickupAddress = textField('exactPickupAddress', 5, 300);
+  const allergenList = [...new Set(allergens.map((item) => item.trim()))];
+  return {
+    title: textField('title'),
+    description: textField('description', 5, 500),
+    foodCategory,
+    packagingType,
+    dateType,
+    manufacturedDate,
+    expiryDate,
+    quantity,
+    unit,
+    allergens: allergenList,
+    condition,
+    storageCondition,
+    pickupStart: new Date(pickupStart).toISOString(),
+    pickupEnd: new Date(pickupEnd).toISOString(),
+    approximateLocation,
+    exactPickupAddress,
+  };
+}
+
+/** Creates a donor-owned packaged-food listing; no matching or recipient assignment occurs here. */
+export const publishFoodListing = onCall(async (request) => {
+  if (!request.auth) {
+    throw new HttpsError('unauthenticated', 'Sign in before publishing a food listing.');
+  }
+  if (request.auth.token.role !== 'donor' || request.auth.token.verified !== true) {
+    throw new HttpsError('permission-denied', 'Only verified donors can publish food listings.');
+  }
+  const input = validateListingInput(request.data?.listing ?? {});
+  const db = getFirestore();
+  const uid = request.auth.uid;
+  const userSnapshot = await db.collection('users').doc(uid).get();
+  if (!userSnapshot.exists || userSnapshot.get('role') !== 'donor' ||
+      userSnapshot.get('verificationStatus') !== 'verified') {
+    throw new HttpsError('permission-denied', 'Donor verification is not current.');
+  }
+  const listingRef = db.collection('listings').doc();
+  const privateRef = db.collection('listingPrivate').doc(listingRef.id);
+  const now = FieldValue.serverTimestamp();
+  await db.runTransaction(async (transaction) => {
+    transaction.create(listingRef, {
+      donorUid: uid,
+      title: input.title,
+      description: input.description,
+      foodCategory: input.foodCategory,
+      packagingType: input.packagingType,
+      dateType: input.dateType,
+      manufacturedDate: input.manufacturedDate,
+      expiryDate: input.expiryDate,
+      quantity: input.quantity,
+      unit: input.unit,
+      allergens: input.allergens,
+      condition: input.condition,
+      storageCondition: input.storageCondition,
+      pickupStart: input.pickupStart,
+      pickupEnd: input.pickupEnd,
+      approximateLocation: input.approximateLocation,
+      status: 'published',
+      photoStatus: 'not_provided',
+      createdAt: now,
+      updatedAt: now,
+    });
+    transaction.create(privateRef, {
+      donorUid: uid,
+      exactPickupAddress: input.exactPickupAddress,
+      createdAt: now,
+    });
+    transaction.create(db.collection('auditEvents').doc(), {
+      actorUid: uid,
+      action: 'listing.published',
+      entityType: 'listing',
+      entityId: listingRef.id,
+      createdAt: now,
+    });
+  });
+  return { listingId: listingRef.id, status: 'published' };
+});
+
+/** Lists only the caller's own donor listings. */
+export const getMyFoodListings = onCall(async (request) => {
+  if (!request.auth) {
+    throw new HttpsError('unauthenticated', 'Sign in to view listings.');
+  }
+  if (request.auth.token.role !== 'donor' || request.auth.token.verified !== true) {
+    throw new HttpsError('permission-denied', 'Only verified donors can view donor listings.');
+  }
+  const snapshot = await getFirestore().collection('listings')
+    .where('donorUid', '==', request.auth.uid)
+    .orderBy('createdAt', 'desc')
+    .limit(50)
+    .get();
+  return { listings: snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() })) };
+});
