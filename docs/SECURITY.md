@@ -2,10 +2,18 @@
 
 ## Module 0 controls
 
-- Firestore client rules deny all access.
-- Storage client rules deny all access.
 - No Firebase project ID, API secret, service-account key or private user data is committed.
 - Client is treated as untrusted; trusted backend operations are not implemented yet.
+
+## Module 1 controls
+
+- Firebase Authentication establishes identity; it does not establish a privileged role.
+- New accounts start with role `pending` until a trusted administrator assigns access.
+- NGO and volunteer privileges require explicit administrator verification.
+- Role and verification custom claims are written only by trusted Cloud Functions.
+- The first administrator must be provisioned out-of-band by a trusted project operator; no callable can create the first administrator.
+- Users can read only their own user profile; verified administrators can read profiles for review.
+- Client profile writes are denied. All other Firestore collections remain denied to clients.
 
 ## Required controls before launch
 
