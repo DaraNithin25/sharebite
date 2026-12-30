@@ -57,7 +57,7 @@ function requirePhone(input: ProfileInput): string {
   return value.trim();
 }
 
-function requirePincode(input: { pincode: unknown }): string {
+function requirePincode(input: ProfileInput): string {
   const value = input.pincode;
   if (typeof value !== 'string' || !isIndianPincode(value)) {
     throw new HttpsError('invalid-argument', 'Enter a valid six-digit Indian PIN code.');
@@ -400,7 +400,7 @@ export function validateListingInput(input: Record<string, unknown>, nowMs = Dat
     locality: textField('locality'),
     district: textField('district'),
     state: textField('state'),
-    pincode: requirePincode(input.pincode),
+    pincode: requirePincode({ pincode: input.pincode } as ProfileInput),
   };
   const exactPickupAddress = textField('exactPickupAddress', 5, 300);
   const allergenList = [...new Set(allergens.map((item) => item.trim()))];
