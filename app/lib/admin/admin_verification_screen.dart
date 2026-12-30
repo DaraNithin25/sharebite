@@ -101,8 +101,9 @@ class _AdminVerificationScreenState extends State<AdminVerificationScreen> {
       });
       await _refresh();
     } on FirebaseFunctionsException catch (error) {
-      if (mounted) setState(() =>
-          _error = error.message ?? 'Review action failed.');
+      if (mounted) {
+        setState(() => _error = error.message ?? 'Review action failed.');
+      }
     } catch (_) {
       if (mounted) setState(() => _error = 'Review action failed.');
     }
