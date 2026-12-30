@@ -8,6 +8,7 @@ This is a conceptual model for review in later modules. Exact field schemas, ret
 - `roleProfiles/{uid}`: private donor, NGO or volunteer profile fields, submission/review state, reviewer attestation and policy version. Client writes are prohibited. Client cannot self-assign privileged roles or verification.
 - `organisations/{orgId}`: legal identity, registration evidence/reference, accepted food categories, capacity by unit/category, storage capability, opening hours, service area, active/verified status.
 - `volunteers/{uid}`: verification state, availability, vehicle/transport capability and service area.
+- `ngoOperations/{uid}`: self-reported accepted packaged-food categories, weekly need (kg), storage capacity/current load (kg), service PIN codes, operating notes and review state; server-written only.
 - `listings/{listingId}`: donor reference, food identity/category, quantity/unit, required batch/lot code, manufacture/date fields, packaging/storage observations, allergen declaration, pickup window, approximate location, private exact-location reference, evidence object paths and lifecycle status.
 - `portions/{portionId}`: listing reference, NGO reference, allocated quantity/unit, reservation state, offer deadline, acceptance and handover/delivery/distribution references.
 - `offers/{offerId}`: portion reference, recipient, status, server-created expiry and response metadata.
