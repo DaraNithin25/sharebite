@@ -103,6 +103,7 @@ const { validateListingInput } = require('../lib/index.js');
 function validListing(overrides = {}) {
   return {
     title: 'Sealed dry food packs',
+    batchCode: 'LOT-2026-001',
     description: 'Unopened manufacturer-sealed food packs.',
     foodCategory: 'sealedShelfStable',
     packagingType: 'manufacturerSealed',
