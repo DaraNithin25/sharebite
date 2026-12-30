@@ -244,6 +244,15 @@ export const adminReviewProfile = onCall(async (request) => {
     throw new HttpsError('invalid-argument', 'Invalid verification review request.');
   }
 
+  const policyVersion = process.env.PROFILE_VERIFICATION_POLICY_VERSION;
+  const evidenceReviewed = request.data?.evidenceReviewed === true;
+  if (decision === 'approve' && (!policyVersion || !evidenceReviewed)) {
+    throw new HttpsError(
+      'failed-precondition',
+      'Approval is disabled until a verification policy version is configured and the reviewer attests that required evidence was checked.',
+    );
+  }
+
   const db = getFirestore();
   const userRef = db.collection('users').doc(uid);
   const profileRef = db.collection('roleProfiles').doc(uid);
@@ -281,6 +290,8 @@ export const adminReviewProfile = onCall(async (request) => {
       verificationStatus: status,
       profileStatus: status,
       reviewReason: typeof reason === 'string' ? reason.trim() : '',
+      verificationPolicyVersion: verified ? policyVersion : null,
+      evidenceReviewed: verified && evidenceReviewed,
       reviewedAt: now,
       reviewedBy: request.auth!.uid,
       updatedAt: now,
@@ -292,6 +303,8 @@ export const adminReviewProfile = onCall(async (request) => {
       entityId: uid,
       role: user.requestedRole,
       reason: typeof reason === 'string' ? reason.trim() : '',
+      verificationPolicyVersion: verified ? policyVersion : null,
+      evidenceReviewed: verified && evidenceReviewed,
       createdAt: now,
     });
   });
