@@ -29,3 +29,14 @@ The following require a qualified food-safety/legal reviewer and product-owner a
 - Incident escalation and recall/traceability process.
 
 No numeric threshold is invented in this foundation. A missing approved rule must block the affected operation rather than silently allow it.
+
+
+## Module 5 — deterministic review gates (not safety certification)
+
+- The listing assessment can block obvious invalid or elapsed declared dates, unsupported categories, non-intact packaging declarations, unknown storage and category/storage mismatches.
+- A listing that passes those checks is **review required**, never automatically approved. The current data model has no verified original-label evidence, storage/temperature history, or recorded human inspection.
+- Chilled/frozen listings additionally require temperature measurements and excursion history to be reviewed. A category label or donor declaration is not evidence of temperature control.
+- The recipient eligibility evaluator checks verified NGO role, reviewed operations, accepted category, declared service PIN and storage capacity. It currently always returns ineligible because food-safety approval and the allocation policy have not been configured.
+- Pack/box/litre/ml quantities are not compared with storage capacity in kg. Only kg and g can be compared without a product-specific conversion rule.
+- Best-before and use-by remain distinct. This release conservatively blocks a listing after its declared date; this is an application rule, not a claim that a best-before date has the same legal meaning as use-by.
+- No admin action currently approves the food-safety gate. Do not manually edit Firestore to bypass it. Evidence standards, temperature thresholds, review authority and effective policy version require qualified review and explicit product-owner approval before any approval workflow is enabled.
