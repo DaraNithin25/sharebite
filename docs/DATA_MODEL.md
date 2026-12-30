@@ -8,7 +8,7 @@ This is a conceptual model for review in later modules. Exact field schemas, ret
 - `roleProfiles/{uid}`: private donor, NGO or volunteer profile fields, submission/review state, reviewer attestation and policy version. Client writes are prohibited. Client cannot self-assign privileged roles or verification.
 - `organisations/{orgId}`: legal identity, registration evidence/reference, accepted food categories, capacity by unit/category, storage capability, opening hours, service area, active/verified status.
 - `volunteers/{uid}`: verification state, availability, vehicle/transport capability and service area.
-- `listings/{listingId}`: donor reference, food identity/category, quantity/unit, batch, manufacture/date fields, packaging/storage observations, allergen declaration, pickup window, approximate location, private exact-location reference, evidence object paths and lifecycle status.
+- `listings/{listingId}`: donor reference, food identity/category, quantity/unit, required batch/lot code, manufacture/date fields, packaging/storage observations, allergen declaration, pickup window, approximate location, private exact-location reference, evidence object paths and lifecycle status.
 - `portions/{portionId}`: listing reference, NGO reference, allocated quantity/unit, reservation state, offer deadline, acceptance and handover/delivery/distribution references.
 - `offers/{offerId}`: portion reference, recipient, status, server-created expiry and response metadata.
 - `pickupTasks/{taskId}`: portion reference, assigned collector, pickup window, one-time handover challenge metadata and task state.
@@ -31,6 +31,6 @@ This is a conceptual model for review in later modules. Exact field schemas, ret
 
 ## Module 3 — donor food listings
 
-The initial donor listing workflow is restricted to verified donors and packaged food only. Cooked food, damaged/unknown packaging condition, unknown storage condition, and expired declared dates are rejected. Listings capture food category, packaging type, date semantics, manufacture/expiry dates, quantity/unit, allergens, storage condition, pickup window and approximate locality. Exact pickup address is stored separately in `listingPrivate/{listingId}` and is not returned by donor listing queries. Photos are deferred until a separate Storage policy and retention review is completed.
+The initial donor listing workflow requires a batch/lot identifier and a non-empty allergen declaration. It is restricted to verified donors and packaged food only. Cooked food, damaged/unknown packaging condition, unknown storage condition, and expired declared dates are rejected. Listings capture food category, packaging type, date semantics, manufacture/expiry dates, quantity/unit, allergens, storage condition, pickup window and approximate locality. Exact pickup address is stored separately in `listingPrivate/{listingId}` and is not returned by donor listing queries. Photos are deferred until a separate Storage policy and retention review is completed.
 
 The listing validator is a deterministic intake gate, not a food-safety certification. A successful listing means only that submitted fields passed basic application validation; it does not prove authenticity, temperature history, legal eligibility or fitness for consumption. Recipient matching, reservation and handover are not part of this module.
