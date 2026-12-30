@@ -6,7 +6,7 @@ Safety-first, location-aware coordination for rescuing surplus **packaged food**
 
 ## Project status
 
-Module 0 repository foundation is complete. Module 1 adds Firebase email/password authentication, role requests, server-controlled custom claims and baseline profile access rules. This remains an early development scaffold, not a production food-rescue system.
+Module 0 repository foundation is complete. Module 1 adds Firebase email/password authentication and server-controlled roles. Module 2 adds donor/NGO/volunteer profile submission and administrator verification review. This remains an early development scaffold, not a production food-rescue system.
 
 ## Repository layout
 
@@ -61,7 +61,7 @@ Never deploy to production without reviewed security rules, configured secrets, 
 - Exact donor location is not disclosed before the relevant acceptance event.
 - Legal interpretation and operational procedures require qualified India/FSSAI review before launch.
 
-See [Architecture](docs/ARCHITECTURE.md), [Food safety boundaries](docs/FOOD_SAFETY.md), [Security](docs/SECURITY.md), [Compliance review](docs/COMPLIANCE.md), [Test strategy](docs/TEST_STRATEGY.md) and [Authentication](docs/AUTHENTICATION.md).
+See [Architecture](docs/ARCHITECTURE.md), [Food safety boundaries](docs/FOOD_SAFETY.md), [Security](docs/SECURITY.md), [Compliance review](docs/COMPLIANCE.md), [Test strategy](docs/TEST_STRATEGY.md) [Authentication](docs/AUTHENTICATION.md) and [Profiles & verification](docs/PROFILES_VERIFICATION.md).
 
 ## Continuous integration
 
