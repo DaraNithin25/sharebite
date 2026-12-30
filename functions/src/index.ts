@@ -7,8 +7,8 @@ initializeApp();
 
 export const backendFoundation = Object.freeze({
   application: 'ShareBite',
-  module: 2,
-  status: 'profiles-and-verification',
+  module: 3,
+  status: 'donor-food-listings',
 });
 
 const allowedRequestedRoles = new Set(['donor', 'ngo', 'volunteer']);
@@ -370,6 +370,7 @@ export function validateListingInput(input: Record<string, unknown>, nowMs = Dat
   const pickupStart = input.pickupStart;
   const pickupEnd = input.pickupEnd;
   if (typeof pickupStart !== 'string' || typeof pickupEnd !== 'string' ||
+      !/(?:Z|[+-]\\d{2}:\\d{2})$/.test(pickupStart) || !/(?:Z|[+-]\\d{2}:\\d{2})$/.test(pickupEnd) ||
       !Number.isFinite(Date.parse(pickupStart)) || !Number.isFinite(Date.parse(pickupEnd)) ||
       Date.parse(pickupStart) <= nowMs || Date.parse(pickupEnd) <= Date.parse(pickupStart)) {
     throw new HttpsError('invalid-argument', 'Pickup window must be a future, valid start and end time.');
