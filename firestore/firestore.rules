@@ -19,6 +19,21 @@ service cloud.firestore {
       allow create, update, delete: if false;
     }
 
+    // Profile information can contain private contact and service-area data.
+    // Clients may read only their own profile; only verified admins can list/review.
+    match /roleProfiles/{userId} {
+      allow get: if signedIn()
+        && (request.auth.uid == userId || isVerifiedAdmin());
+      allow list: if isVerifiedAdmin();
+      allow create, update, delete: if false;
+    }
+
+    // Audit records are written by trusted server code only.
+    match /auditEvents/{eventId} {
+      allow read: if isVerifiedAdmin();
+      allow create, update, delete: if false;
+    }
+
     // All other collections stay closed until their module defines
     // explicit ownership, role, field-validation and access rules.
     match /{document=**} {
