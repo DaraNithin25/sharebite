@@ -6,7 +6,7 @@ Safety-first, location-aware coordination for rescuing surplus **packaged food**
 
 ## Project status
 
-Module 0 repository foundation is complete. Module 1 adds Firebase email/password authentication and server-controlled roles. Module 2 adds donor/NGO/volunteer profile submission and administrator verification review. Module 3 adds verified-donor packaged-food listing intake; photos and allocation are deferred. This remains an early development scaffold, not a production food-rescue system.
+Module 0 repository foundation is complete. Module 1 adds Firebase email/password authentication and server-controlled roles. Module 2 adds donor/NGO/volunteer profile submission and administrator verification review. Module 3 adds verified-donor packaged-food listing intake; Module 4 adds self-reported NGO needs and storage declarations. Photos and allocation are deferred. This remains an early development scaffold, not a production food-rescue system.
 
 ## Repository layout
 
