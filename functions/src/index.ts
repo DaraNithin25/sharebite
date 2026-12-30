@@ -690,11 +690,15 @@ export function scoreNgoCandidate(metrics:NgoRankingMetrics) {
 /** Dry-run only: never reserves stock, creates offers, or overrides Module 5. */
 export function planSplitAllocation(requestedQuantityKg:number, rankedCandidates:Array<{ngoId:string;score:number;availableCapacityKg:number}>, minimumPortionKg:number) {
   if(!Number.isFinite(requestedQuantityKg)||requestedQuantityKg<=0||!Number.isFinite(minimumPortionKg)||minimumPortionKg<=0||minimumPortionKg>requestedQuantityKg) throw new HttpsError('invalid-argument','A valid requested quantity and explicit minimum portion are required.');
-  const seen=new Set<string>(), candidates=[...rankedCandidates].sort((a,b)=>b.score-a.score||a.ngoId.localeCompare(b.ngoId));
+  const seen=new Set<string>();
+  for(const c of rankedCandidates) {
+    if(typeof c.ngoId!=='string'||!c.ngoId.trim()||seen.has(c.ngoId)||!Number.isFinite(c.score)||c.score<0||c.score>100||!Number.isFinite(c.availableCapacityKg)||c.availableCapacityKg<0) throw new HttpsError('invalid-argument','Invalid or duplicate NGO allocation candidate.');
+    seen.add(c.ngoId);
+  }
+  const candidates=[...rankedCandidates].sort((a,b)=>b.score-a.score||a.ngoId.localeCompare(b.ngoId));
   const portions:Array<{ngoId:string;quantityKg:number;score:number}>=[]; let remaining=requestedQuantityKg;
   for(const c of candidates) {
-    if(typeof c.ngoId!=='string'||!c.ngoId.trim()||seen.has(c.ngoId)||!Number.isFinite(c.score)||c.score<0||c.score>100||!Number.isFinite(c.availableCapacityKg)||c.availableCapacityKg<0) throw new HttpsError('invalid-argument','Invalid or duplicate NGO allocation candidate.');
-    seen.add(c.ngoId); const quantityKg=Math.min(remaining,c.availableCapacityKg);
+    const quantityKg=Math.min(remaining,c.availableCapacityKg);
     if(quantityKg<minimumPortionKg) continue;
     portions.push({ngoId:c.ngoId,quantityKg,score:c.score}); remaining=Math.round((remaining-quantityKg)*1e6)/1e6;
     if(remaining<=0) break;
